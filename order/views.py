@@ -3,6 +3,7 @@ from django.shortcuts import render,redirect
 from django.urls import reverse
 
 from .forms import OrderForm
+from .service import ServiceForm
 
 
 DISHES = { 
@@ -53,7 +54,22 @@ def about(request):
     return render(request, "order/about.html")
 
 def service(request):
-    return render(request, "order/service.html")
+    submitted = False
+    customer_name = ""
+    if request.method == "POST":
+        form = ServiceForm(request.POST)
+        if form.is_valid():
+            submitted = True
+            customer_name = form.cleaned_data["customer_name"]
+            form = ServiceForm()
+    else:
+        form = ServiceForm()
+
+    return render(request, "order/service.html", {
+        "form": form,
+        "submitted": submitted,
+        "customer_name": customer_name
+    })
 
 
 def bill(request, dish_id, qty):
@@ -82,3 +98,6 @@ def order_page(request):
         form = OrderForm()
 
     return render(request, "order/place_order.html", {"form": form})
+
+def careers(request):
+    return render(request, "order/careers.html")

@@ -13,4 +13,5 @@ urlpatterns = [
     path("shout/<str:word>/", views.shout, name="shout"),
     path("place_order/", views.order_page, name="place_order"),
     path("order/", views.order_page, name="order"),
+    path("careers/", views.careers, name="careers"),
 ]

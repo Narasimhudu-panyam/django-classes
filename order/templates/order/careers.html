@@ -1,0 +1,10 @@
+{% extends "order/base.html" %}
+
+{% block title %}Careers | {{ block.super }}{% endblock %}
+
+{% block content %}
+    <h1>Join Our Team</h1>
+    <p>At One Piece Cafe, we are always looking for passionate individuals to join our team. We offer a dynamic work environment, opportunities for growth, and a chance to be part of a community that values creativity and excellence.</p>
+    <p>If you are interested in working with us, please check out our current job openings and submit your application online.</p>
+    <a class="button" href="{% url 'careers' %}">View Open Positions</a>
+{% endblock %}

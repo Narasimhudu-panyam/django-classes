@@ -3,10 +3,14 @@
 {% block title %}place order | {{ block.super }}{% endblock %}
 
 {% block content %}
-    <h1>Place Your Order</h1>
-    <form method="post" >
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Place Order</button>
-    </form>
+    <section class="card">
+        <h1>Place Your Order</h1>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <p>
+                <button type="submit" class="button">Place Order</button>
+            </p>
+        </form>
+    </section>
 {% endblock %}
