@@ -1,79 +1,60 @@
-from decimal import Decimal, InvalidOperation
-
 from django.db.models import F, Q, Sum
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
 from .forms import OrderForm
-from .models import Dish, Order
 from .service import ServiceForm
+from .models import Dish, Order
 
-
-HOURS = {
+HOURS ={
     "Monday to Friday": "9:00 AM to 10:00 PM",
     "Saturday and Sunday": "7:00 AM to 11:00 PM",
+    
 }
 
-
 def home(request):
-    return render(request, "order/home.html")
+    menu_like= reverse("menu")
+    return HttpResponse(f"Welcome to Namma Cafe!<a href='{menu_like}'>View Menu</a>")
 
 
 def dish(request, dish_id):
-    selected_dish = get_object_or_404(Dish, pk=dish_id, is_available=True)
-    tags = [tag.strip() for tag in selected_dish.tags.split(",") if tag.strip()]
-    return render(request, "order/dish.html", {"dish": selected_dish, "tags": tags})
+    dish = get_object_or_404(Dish, id=dish_id)
+    return render(request ,"order/dish.html", {"dish": dish})
+
 
 
 def hello(request):
-    name = escape(request.GET.get("name", "guest"))
-    return HttpResponse(f"Hello, {name}! You sent a {request.method} request to {request.path}")
+    name = request.GET.get("name", "guest")
+    return HttpResponse(f"Hello, {escape(name)}! You sent a {request.method} request to {request.path}")
 
 
 def menu_page(request):
-    dishes = Dish.objects.filter(is_available=True)
-    q = request.GET.get("q", "").strip()
+    dishes = Dish.objects.filter(is_available=True).select_related("category")
+    q = request.GET.get("q" ,"").strip()
     if q:
-        dishes = dishes.filter(
-            Q(name__icontains=q) | Q(tags__icontains=q) | Q(about__icontains=q)
-        )
-
-    veg = request.GET.get("veg")
-    if veg:
+        dishes = dishes.filter(Q(name__icontains=q) | Q(tags__icontains=q) | Q(about__icontains=q))
+    if request.GET.get("veg"):
         dishes = dishes.filter(veg=True)
-
     max_price = request.GET.get("max", "").strip()
-    if max_price:
-        try:
-            price_limit = Decimal(max_price)
-            if price_limit >= 0:
-                dishes = dishes.filter(price__lte=price_limit)
-        except InvalidOperation:
-            max_price = ""
-
-    sort = request.GET.get("sort", "price")
-    if sort not in ("price", "-price", "name"):
-        sort = "price"
-    dishes = dishes.order_by(sort)
-
-    return render(request, "order/menu.html", {
-        "dishes": dishes,
-        "q": q,
-        "veg": veg,
-        "max_price": max_price,
-        "sort": sort,
-    })
+    if max_price.isdigit():
+        dishes = dishes.filter(price__lte=max_price)
+    sort = request.GET.get("sort" ,"price")
+    if sort not in ("price" ,"-price" ,"name"):
+        sort ="price"
+    
+    dishes = dishes.order_by("category__position", sort)
+    return render(request ,"order/menu.html",{"dishes" : dishes,"q" : q ,"veg":request.GET.get("veg") , "max_price" : max_price})
 
 
-def hello_name(request, name):
+def hello_name(request ,name ):
+    # return HttpResponse(f"Hello {name} ! welcome to Namma Cafe!")
     return render(request, "order/name.html", {"name": name})
 
-
 def about(request):
-    return render(request, "order/about.html", {"hours": HOURS})
-
+    return render(request ,"order/about.html" , {"hours": HOURS})
 
 def services(request):
     services_list = ["Dine-in", "Takeaway", "Home Delivery", "Catering"]
@@ -93,50 +74,35 @@ def services(request):
 def service(request):
     return services(request)
 
+def bill(request,dish_id, qty ):
+    dish = get_object_or_404(Dish, id=dish_id)
+    total = qty* dish.price
+    return render(request ,"order/bill.html", {"dish": dish, "qty": qty, "total": total})
 
-def bill(request, dish_id, qty):
-    selected_dish = get_object_or_404(Dish, pk=dish_id, is_available=True)
-    if qty < 1:
-        raise Http404("Quantity must be at least one.")
-    total = qty * selected_dish.price
-    return render(request, "order/bill.html", {
-        "dish": selected_dish,
-        "qty": qty,
-        "total": total,
-    })
-
-
-def shout(request, word):
+def shout(request ,word):
     return HttpResponse(f"<h1>Shout</h1><p>{escape(word)}</p>")
 
-
 def order_page(request):
-    form = OrderForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        order = form.save()
-        return redirect("receipt", order_id=order.pk)
+    if request.method == "POST":
+        form = OrderForm(request.POST)
+        if form.is_valid():
+            order = form.save()
+            return redirect("receipt", order_id=order.id)
+    
+    else:
+        form = OrderForm()
+    
     return render(request, "order/place_order.html", {"form": form})
-
-
-def receipt(request, order_id):
-    order = get_object_or_404(
-        Order.objects.select_related("dish"),
-        pk=order_id,
-    )
+        
+def receipt(request , order_id):
+    order= get_object_or_404(Order, id=order_id)
     return render(request, "order/receipt.html", {"order": order})
 
 
 def order_list(request):
-    today = timezone.localdate()
-    orders = (
-        Order.objects.filter(created_at__date=today)
-        .select_related("dish")
-        .order_by("-created_at")
-    )
-    totals = orders.aggregate(
-        plates=Sum("quantity"),
-        money=Sum(F("quantity") * F("dish__price")),
-    )
-    totals["plates"] = totals["plates"] or 0
-    totals["money"] = totals["money"] or Decimal("0.00")
-    return render(request, "order/order_list.html", {"orders": orders, "totals": totals})
+    today= timezone.localdate()
+    orders = (Order.objects.filter(created_at__date=today)
+             .select_related("dish").order_by("-created_at"))
+    totals = orders.aggregate(plates=Sum("quantity"), money=Sum(F("quantity") * F("dish__price")))
+    
+    return render(request,"order/order_list.html" ,{"orders" :orders , "totals": totals})
