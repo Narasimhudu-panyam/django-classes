@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
+from django.views.decorators.http import require_POST
 
 from .forms import OrderForm
 from .models import Dish, Order, Tag, Category
@@ -69,6 +70,32 @@ def tag_dishes(request, name):
     tag= get_object_or_404(Tag, name=name)
     dishes = tag.dishes.filter(is_available=True).select_related("category")
     return render(request ,"order/tag.html", {"tag": tag, "dishes": dishes})
+
+
+@require_POST
+def add_to_cart(request, dish_id):
+    dish = get_object_or_404(Dish, id=dish_id, is_available=True)
+    cart = request.session.setdefault("cart", {})
+    dish_id = str(dish.id)
+    cart[dish_id] = cart.get(dish_id, 0) + 1
+    request.session["cart"] = cart
+    messages.success(request, f"Added {dish.name} to your cart.")
+    return redirect("menu")
+
+
+def cart_page(request):
+    cart = request.session.get("cart", {})
+    dishes = Dish.objects.filter(id__in=cart.keys())
+    lines = [
+        {
+            "dish": dish,
+            "quantity": cart[str(dish.id)],
+            "total": dish.price * cart[str(dish.id)],
+        }
+        for dish in dishes
+    ]
+    grand = sum((line["total"] for line in lines), start=0)
+    return render(request, "order/cart.html", {"lines": lines, "grand": grand})
 
 def hello_name(request ,name ):
     # return HttpResponse(f"Hello {name} ! welcome to Namma Cafe!")
