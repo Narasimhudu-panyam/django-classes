@@ -87,6 +87,20 @@ nav a:focus {
     color: #ffffff;
 }
 
+.messages {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+}
+
+.message {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 0.5rem;
+    color: #065f46;
+    padding: 0.75rem 1rem;
+}
+
 /* ================= Main Content (Left Corner) ================= */
 main {
     width: 100%;

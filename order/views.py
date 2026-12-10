@@ -1,3 +1,4 @@
+from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
@@ -103,6 +104,7 @@ def order_page(request):
         form = OrderForm(request.POST)
         if form.is_valid():
             order = form.save()
+            messages.success(request, f"Order {order.id} placed: {order.quantity} x {order.dish.name}.")
             return redirect("receipt", order_id=order.id)
     
     else:

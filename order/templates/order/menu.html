@@ -14,13 +14,14 @@
 
 
     <p class="muted">{{ dishes|length }} dish{{ dishes|length|pluralize:"es" }} today</p>
-    <ul>
     {% regroup dishes by category as groups %}
     {% for group in groups %}
       <h2>{{ group.grouper | default:"Other" }}</h2>
-      
+      <ul>
         {% for dish in group.list %}
-          <li>{{dish.id }}. <a href="{%url 'dish' dish.id %}">{{ dish.name }} - {{ dish.price|floatformat:2 }}</a>
+          <li>
+            {% if dish.photo %}<img src="{{ dish.photo.url }}" alt="{{ dish.name }}" width="100" height="100">{% endif %}
+            {{dish.id }}. <a href="{%url 'dish' dish.id %}">{{ dish.name }} - {{ dish.price|floatformat:2 }}</a>
             {% if dish.veg %}(veg){% else %}(non-veg){% endif %}
             <br>
             {% for tag in dish.tags.all %}
@@ -29,9 +30,8 @@
 
       </li>
       {% endfor %}
-      {% empty %}
-      <li>No dishes found. Try another search.</li>
-
+      </ul>
+    {% empty %}
+      <p>No dishes found. Try another search.</p>
     {% endfor%}
-  </ul>
 {% endblock %}
