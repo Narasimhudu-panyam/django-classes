@@ -69,6 +69,11 @@ nav {
     justify-content: flex-start;
 }
 
+nav span {
+    margin-right: 20px;
+    color: #ffe9d6;
+}
+
 nav a {
     color: #d1d5db;
     text-decoration: none;

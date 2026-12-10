@@ -1,3 +1,6 @@
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import UserCreationForm
 from django.db.models import F, Q, Sum
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -6,8 +9,8 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from .forms import OrderForm
+from .models import Dish, Order, Tag, Category
 from .service import ServiceForm
-from .models import Dish, Order
 
 HOURS ={
     "Monday to Friday": "9:00 AM to 10:00 PM",
@@ -15,14 +18,26 @@ HOURS ={
     
 }
 
+
+def signup(request):
+    if request.method == "POST":
+        form = UserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect("menu")
+    else:
+        form = UserCreationForm()
+    return render(request, "registration/signup.html", {"form": form})
+
+
 def home(request):
-    menu_like= reverse("menu")
-    return HttpResponse(f"Welcome to Namma Cafe!<a href='{menu_like}'>View Menu</a>")
+    return render(request, "order/home.html")
 
 
 def dish(request, dish_id):
     dish = get_object_or_404(Dish, id=dish_id)
-    return render(request ,"order/dish.html", {"dish": dish})
+    return render(request, "order/dish.html", {"dish": dish, "tags": dish.tags.all()})
 
 
 
@@ -32,10 +47,10 @@ def hello(request):
 
 
 def menu_page(request):
-    dishes = Dish.objects.filter(is_available=True).select_related("category")
+    dishes = Dish.objects.filter(is_available=True).select_related("category").prefetch_related("tags")
     q = request.GET.get("q" ,"").strip()
     if q:
-        dishes = dishes.filter(Q(name__icontains=q) | Q(tags__icontains=q) | Q(about__icontains=q))
+        dishes = dishes.filter(Q(name__icontains=q) | Q(tags__name__icontains=q)).distinct()
     if request.GET.get("veg"):
         dishes = dishes.filter(veg=True)
     max_price = request.GET.get("max", "").strip()
@@ -48,6 +63,11 @@ def menu_page(request):
     dishes = dishes.order_by("category__position", sort)
     return render(request ,"order/menu.html",{"dishes" : dishes,"q" : q ,"veg":request.GET.get("veg") , "max_price" : max_price})
 
+
+def tag_dishes(request, name):
+    tag= get_object_or_404(Tag, name=name)
+    dishes = tag.dishes.filter(is_available=True).select_related("category")
+    return render(request ,"order/tag.html", {"tag": tag, "dishes": dishes})
 
 def hello_name(request ,name ):
     # return HttpResponse(f"Hello {name} ! welcome to Namma Cafe!")
@@ -69,10 +89,6 @@ def services(request):
         "submitted": submitted,
         "customer_name": customer_name,
     })
-
-
-def service(request):
-    return services(request)
 
 def bill(request,dish_id, qty ):
     dish = get_object_or_404(Dish, id=dish_id)
@@ -99,6 +115,7 @@ def receipt(request , order_id):
     return render(request, "order/receipt.html", {"order": order})
 
 
+@login_required
 def order_list(request):
     today= timezone.localdate()
     orders = (Order.objects.filter(created_at__date=today)

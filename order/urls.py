@@ -11,9 +11,10 @@ urlpatterns = [
     path("hello/<str:name>/" , views.hello_name, name="hello_name"),
     # path("bill/<int:qty>/<int:price>/" , views.bill, name="bill"),
     path("bill/<int:dish_id>/<int:qty>/" , views.bill, name="bill"),
-    path("service/", views.service, name="service"),
     path("services/", views.services, name="services"),
     path("order/", views.order_page, name="order"),
     path("order/<int:order_id>/receipt/", views.receipt, name="receipt"),
     path("orders/",views.order_list,name="order_list"),
+    path("signup/", views.signup, name="signup"),
+    path("tag/<str:name>/", views.tag_dishes, name="tag"),
 ]
