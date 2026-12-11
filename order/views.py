@@ -2,7 +2,8 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
-from django.db.models import F, Q, Sum
+from django.db import transaction
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -11,7 +12,7 @@ from django.utils.html import escape
 from django.views.decorators.http import require_POST
 
 from .forms import OrderForm
-from .models import Dish, Order, Tag, Category
+from .models import Dish, Order, OrderItem, Tag, Category
 from .service import ServiceForm
 
 HOURS ={
@@ -85,7 +86,7 @@ def add_to_cart(request, dish_id):
 
 def cart_page(request):
     cart = request.session.get("cart", {})
-    dishes = Dish.objects.filter(id__in=cart.keys())
+    dishes = Dish.objects.filter(id__in=cart.keys(), is_available=True)
     lines = [
         {
             "dish": dish,
@@ -96,6 +97,41 @@ def cart_page(request):
     ]
     grand = sum((line["total"] for line in lines), start=0)
     return render(request, "order/cart.html", {"lines": lines, "grand": grand})
+
+
+@require_POST
+def remove_from_cart(request, dish_id):
+    cart = request.session.get("cart", {})
+    if cart.pop(str(dish_id), None) is not None:
+        request.session["cart"] = cart
+        messages.success(request, "Removed from your cart.")
+    return redirect("cart")
+
+
+@require_POST
+def checkout(request):
+    cart = request.session.get("cart", {})
+    dishes = list(Dish.objects.filter(id__in=cart.keys(), is_available=True))
+    if not dishes:
+        messages.warning(request, "Your cart is empty.")
+        return redirect("menu")
+
+    with transaction.atomic():
+        order = Order.objects.create(
+            customer_name=(request.POST.get("name") or "guest").strip()[:50] or "guest",
+            parcel=bool(request.POST.get("parcel")),
+        )
+        for dish in dishes:
+            OrderItem.objects.create(
+                order=order,
+                dish=dish,
+                quantity=cart[str(dish.id)],
+                price=dish.price,
+            )
+
+    del request.session["cart"]
+    messages.success(request, f"Order {order.id} placed. Thank you!")
+    return redirect("receipt", order_id=order.id)
 
 def hello_name(request ,name ):
     # return HttpResponse(f"Hello {name} ! welcome to Namma Cafe!")
@@ -140,7 +176,7 @@ def order_page(request):
     return render(request, "order/place_order.html", {"form": form})
         
 def receipt(request , order_id):
-    order= get_object_or_404(Order, id=order_id)
+    order = get_object_or_404(Order.objects.prefetch_related("items__dish").select_related("dish"), id=order_id)
     return render(request, "order/receipt.html", {"order": order})
 
 
@@ -148,7 +184,10 @@ def receipt(request , order_id):
 def order_list(request):
     today= timezone.localdate()
     orders = (Order.objects.filter(created_at__date=today)
-             .select_related("dish").order_by("-created_at"))
-    totals = orders.aggregate(plates=Sum("quantity"), money=Sum(F("quantity") * F("dish__price")))
+             .select_related("dish").prefetch_related("items__dish").order_by("-created_at"))
+    totals = {
+        "plates": sum(order.quantity or sum(item.quantity for item in order.items.all()) for order in orders),
+        "money": sum((order.total() for order in orders), start=0),
+    }
     
     return render(request,"order/order_list.html" ,{"orders" :orders , "totals": totals})

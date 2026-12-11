@@ -25,3 +25,5 @@ class OrderForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["dish"].queryset = Dish.objects.filter(is_available=True).order_by("name")
+        self.fields["dish"].required = True
+        self.fields["quantity"].required = True
